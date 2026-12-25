@@ -19,5 +19,14 @@ export const authService = {
 
   changePassword: async (passwords) => {
     return await api.patch('/auth/change-password', passwords);
+  },
+
+  getOAuthProviders: async () => {
+    return await api.get('/auth/oauth/providers');
+  },
+
+  getOAuthUrl: (provider) => {
+    const apiBase = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '');
+    return `${apiBase}/auth/oauth/${provider}`;
   }
 };

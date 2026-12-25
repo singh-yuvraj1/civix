@@ -16,12 +16,15 @@ export const AuthProvider = ({ children }) => {
       const res = await authService.getCurrentUser();
       if (res && res.data) {
         setUser(res.data);
+        return res.data;
       } else {
         setUser(null);
+        return null;
       }
     } catch (err) {
       // 401 or no active session is normal for logged-out visitors
       setUser(null);
+      return null;
     } finally {
       setLoading(false);
     }

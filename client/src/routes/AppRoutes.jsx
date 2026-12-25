@@ -16,6 +16,7 @@ import { AboutPage } from '../pages/AboutPage';
 import { PublicTransparencyPage } from '../pages/PublicTransparencyPage';
 import { LoginPage } from '../pages/LoginPage';
 import { RegisterPage } from '../pages/RegisterPage';
+import { OAuthCallbackPage } from '../pages/OAuthCallbackPage';
 import { NotFoundPage } from '../pages/NotFoundPage';
 
 // Authenticated Pages
@@ -60,6 +61,18 @@ export const AppRoutes = () => {
         >
           <Route path="/register" element={<RegisterPage />} />
         </Route>
+      </Route>
+
+      {/* OAuth 2.0 Callback Route */}
+      <Route
+        element={
+          <AuthLayout
+            title="OAuth Verification"
+            subtitle="Authenticating your external identity with CIVIX"
+          />
+        }
+      >
+        <Route path="/oauth/callback" element={<OAuthCallbackPage />} />
       </Route>
 
       {/* First-Login Password Change Page (Protected by auth session) */}

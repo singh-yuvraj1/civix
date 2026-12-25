@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { useAuth } from '../hooks/useAuth';
 import { Alert } from '../components/common/Alert';
+import { OAuthButtons } from '../components/auth/OAuthButtons';
 import { User, Mail, Phone, Lock, MapPin, Building, UserPlus, Shield } from 'lucide-react';
 
 export const RegisterPage = () => {
@@ -211,6 +212,8 @@ export const RegisterPage = () => {
           )}
         </button>
       </form>
+
+      <OAuthButtons mode="signup" onError={setApiError} />
 
       <div className="text-center text-xs text-slate-500 dark:text-slate-400">
         <span>Already have an account? </span>

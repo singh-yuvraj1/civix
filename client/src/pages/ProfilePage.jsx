@@ -87,9 +87,18 @@ export const ProfilePage = () => {
         {/* Left Column: Account Overview Card */}
         <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-5 h-fit transition-colors">
           <div className="text-center space-y-3">
-            <div className="w-20 h-20 rounded-full bg-navy-900 dark:bg-slate-800 text-emerald-400 font-extrabold text-2xl flex items-center justify-center mx-auto shadow-md">
-              {user?.name?.charAt(0).toUpperCase()}
-            </div>
+            {user?.avatar ? (
+              <img
+                src={user.avatar}
+                alt={user.name}
+                referrerPolicy="no-referrer"
+                className="w-20 h-20 rounded-full object-cover mx-auto shadow-md border-2 border-emerald-500/40"
+              />
+            ) : (
+              <div className="w-20 h-20 rounded-full bg-navy-900 dark:bg-slate-800 text-emerald-400 font-extrabold text-2xl flex items-center justify-center mx-auto shadow-md">
+                {user?.name?.charAt(0).toUpperCase()}
+              </div>
+            )}
             <div>
               <h3 className="text-lg font-bold text-navy-950 dark:text-white">{user?.name}</h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">{user?.email}</p>
@@ -100,6 +109,18 @@ export const ProfilePage = () => {
           </div>
 
           <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3 text-xs">
+            <div className="flex items-center justify-between py-1">
+              <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                <Shield className="w-3.5 h-3.5" /> Auth Method
+              </span>
+              <span className="font-semibold text-slate-800 dark:text-slate-200 capitalize">
+                {user?.authProvider === 'google'
+                  ? 'Google OAuth'
+                  : user?.authProvider === 'github'
+                    ? 'GitHub OAuth'
+                    : 'Email & Password'}
+              </span>
+            </div>
             <div className="flex items-center justify-between py-1">
               <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
                 <MapPin className="w-3.5 h-3.5" /> City
@@ -128,6 +149,12 @@ export const ProfilePage = () => {
 
         {/* Right Column: Edit Profile Form */}
         <div className="lg:col-span-2 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-6 transition-colors">
+          {user?.authProvider && user.authProvider !== 'local' && (!user?.phone || !user?.address) && (
+            <Alert
+              type="info"
+              message="Complete your phone number and Ludhiana residential address below so municipal teams can contact you regarding reported issues."
+            />
+          )}
           <div>
             <h3 className="text-base font-bold text-navy-950 dark:text-white">Update Contact Information</h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">

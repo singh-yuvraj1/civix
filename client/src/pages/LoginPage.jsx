@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { Link, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { useAuth } from '../hooks/useAuth';
 import { ROLE_DASHBOARDS } from '../constants/roles';
 import { Alert } from '../components/common/Alert';
+import { OAuthButtons } from '../components/auth/OAuthButtons';
 import {
   Mail,
   Lock,
@@ -22,12 +23,24 @@ export const LoginPage = () => {
   const { login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
   const [forgotModalOpen, setForgotModalOpen] = useState(false);
   const [apiError, setApiError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+
+  // Surface OAuth errors passed back via redirect query string
+  useEffect(() => {
+    const oauthErr = searchParams.get('oauth_error');
+    if (oauthErr) {
+      setApiError(oauthErr);
+      const nextParams = new URLSearchParams(searchParams);
+      nextParams.delete('oauth_error');
+      setSearchParams(nextParams, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
 
   const {
     register,
@@ -201,6 +214,8 @@ export const LoginPage = () => {
           )}
         </button>
       </form>
+
+      <OAuthButtons mode="signin" onError={setApiError} />
 
       {/* Security & Access Notice */}
       <div className="pt-4 border-t border-slate-200 dark:border-slate-800 text-center space-y-2">
