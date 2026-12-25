@@ -167,7 +167,7 @@ const initFrontendOAuth = async (req, res, next) => {
  * @access  Public
  */
 const exchangeFrontendOAuth = async (req, res, next) => {
-  const isProduction = NODE_ENV === 'production';
+  const isProduction = isCrossSiteHttps();
   const cookieTx = req.cookies?.[OAUTH_STATE_COOKIE];
 
   res.clearCookie(OAUTH_STATE_COOKIE, {
@@ -224,7 +224,7 @@ const handleOAuthCallback = async (req, res) => {
   const { provider } = req.params;
   const { code, state, error: oauthError, error_description: errorDescription } = req.query;
   const clientBase = (CLIENT_URL || 'http://localhost:5173').replace(/\/$/, '');
-  const isProduction = NODE_ENV === 'production';
+  const isProduction = isCrossSiteHttps();
 
   const stateCookie = req.cookies?.[OAUTH_STATE_COOKIE];
   res.clearCookie(OAUTH_STATE_COOKIE, {

@@ -1,7 +1,14 @@
 import axios from 'axios';
 
+const resolveApiBaseUrl = () => {
+  if (typeof window !== 'undefined' && window.location.hostname.endsWith('.vercel.app')) {
+    return '/api';
+  }
+  return import.meta.env.VITE_API_URL || '/api';
+};
+
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || '/api',
+  baseURL: resolveApiBaseUrl(),
   withCredentials: true, // Crucial: send/receive HTTP-only cookies
   timeout: 35000,
   headers: {
