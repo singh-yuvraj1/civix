@@ -23,18 +23,40 @@ const userSchema = new mongoose.Schema(
     },
     phone: {
       type: String,
-      required: [true, 'Please provide a contact phone number'],
+      required: function () {
+        return this.authProvider === 'local';
+      },
       trim: true,
-      match: [
-        /^[0-9+\s\-()]{7,20}$/,
-        'Please provide a valid phone number'
-      ]
+      default: '',
+      validate: {
+        validator: function (v) {
+          if (!v) return this.authProvider !== 'local';
+          return /^[0-9+\s\-()]{7,20}$/.test(v);
+        },
+        message: 'Please provide a valid phone number'
+      }
     },
     password: {
       type: String,
-      required: [true, 'Please provide a password'],
+      required: function () {
+        return this.authProvider === 'local';
+      },
       minlength: [6, 'Password must be at least 6 characters'],
       select: false
+    },
+    authProvider: {
+      type: String,
+      enum: ['local', 'google'],
+      default: 'local'
+    },
+    googleId: {
+      type: String,
+      sparse: true,
+      unique: true
+    },
+    avatar: {
+      type: String,
+      default: null
     },
     role: {
       type: String,
@@ -66,8 +88,11 @@ const userSchema = new mongoose.Schema(
     },
     address: {
       type: String,
-      required: [true, 'Please provide your street or residential address'],
+      required: function () {
+        return this.authProvider === 'local';
+      },
       trim: true,
+      default: '',
       maxlength: [200, 'Address cannot exceed 200 characters']
     },
     isActive: {
@@ -127,7 +152,7 @@ userSchema.index({ isActive: 1 });
 
 // Password hashing pre-save hook
 userSchema.pre('save', async function (next) {
-  if (!this.isModified('password')) {
+  if (!this.isModified('password') || !this.password) {
     return next();
   }
 
@@ -138,6 +163,7 @@ userSchema.pre('save', async function (next) {
 
 // Compare password method
 userSchema.methods.comparePassword = async function (enteredPassword) {
+  if (!this.password) return false;
   return await bcrypt.compare(enteredPassword, this.password);
 };
 

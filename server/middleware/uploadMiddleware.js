@@ -1,6 +1,6 @@
 const multer = require('multer');
 
-// Store files in memory buffer for Cloudinary streaming or fallback processing
+// Store files in memory buffer for ImageKit upload or fallback processing
 const storage = multer.memoryStorage();
 
 const fileFilter = (req, file, cb) => {

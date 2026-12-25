@@ -113,12 +113,8 @@ export const ProfilePage = () => {
               <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
                 <Shield className="w-3.5 h-3.5" /> Auth Method
               </span>
-              <span className="font-semibold text-slate-800 dark:text-slate-200 capitalize">
-                {user?.authProvider === 'google'
-                  ? 'Google OAuth'
-                  : user?.authProvider === 'github'
-                    ? 'GitHub OAuth'
-                    : 'Email & Password'}
+              <span className="font-semibold text-slate-800 dark:text-slate-200">
+                {user?.authProvider === 'google' ? 'Google OAuth' : 'Email & Password'}
               </span>
             </div>
             <div className="flex items-center justify-between py-1">

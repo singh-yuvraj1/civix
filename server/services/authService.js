@@ -1,5 +1,6 @@
 const User = require('../models/User');
 const { generateToken } = require('../utils/generateToken');
+const { normalizeRole } = require('../utils/roleHelper');
 
 class AuthService {
   /**
@@ -60,6 +61,13 @@ class AuthService {
       throw error;
     }
 
+    if (!user.password && user.authProvider && user.authProvider !== 'local') {
+      const providerLabel = user.authProvider.charAt(0).toUpperCase() + user.authProvider.slice(1);
+      const error = new Error(`This account uses ${providerLabel} Sign-In. Please continue with ${providerLabel}.`);
+      error.statusCode = 401;
+      throw error;
+    }
+
     const isMatch = await user.comparePassword(password);
     if (!isMatch) {
       const error = new Error('Invalid email or password');
@@ -116,6 +124,75 @@ class AuthService {
     await user.save();
 
     return user.toJSON();
+  }
+
+  /**
+   * Authenticate or register a Citizen via verified OAuth profile.
+   * STRICT SECURITY: Public OAuth is restricted strictly to Citizen accounts.
+   */
+  async loginWithOAuth(oauthProfile) {
+    const { provider, providerId, name, email, avatar } = oauthProfile;
+    if (provider !== 'google') {
+      const error = new Error(`Unsupported OAuth provider: ${provider}`);
+      error.statusCode = 400;
+      throw error;
+    }
+
+    let user = await User.findOne({
+      $or: [{ googleId: providerId }, { email: email.toLowerCase() }]
+    });
+
+    if (user) {
+      if (!user.isActive) {
+        const error = new Error('Your account has been deactivated. Please contact support.');
+        error.statusCode = 403;
+        throw error;
+      }
+
+      if (normalizeRole(user.role) !== 'citizen') {
+        const error = new Error(
+          'Staff and administrator accounts must sign in using their portal email and password.'
+        );
+        error.statusCode = 403;
+        throw error;
+      }
+
+      let modified = false;
+      if (!user.googleId) {
+        user.googleId = providerId;
+        modified = true;
+      }
+      if (!user.avatar && avatar) {
+        user.avatar = avatar;
+        modified = true;
+      }
+      if (modified) {
+        await user.save();
+      }
+    } else {
+      user = await User.create({
+        name: (name || email.split('@')[0]).slice(0, 80),
+        email: email.toLowerCase(),
+        role: 'CITIZEN',
+        authProvider: 'google',
+        googleId: providerId,
+        avatar: avatar || null,
+        city: 'Ludhiana',
+        isActive: true,
+        mustChangePassword: false
+      });
+    }
+
+    const token = generateToken({
+      id: user._id,
+      email: user.email,
+      role: user.role
+    });
+
+    return {
+      user: user.toJSON(),
+      token
+    };
   }
 }
 

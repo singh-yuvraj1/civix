@@ -26,6 +26,11 @@ router.post(
   authController.login
 );
 
+// Public OAuth 2.0 routes
+router.get('/oauth/providers', authController.getOAuthProviders);
+router.get('/oauth/:provider', authRateLimiter, authController.initiateOAuth);
+router.get('/oauth/:provider/callback', authRateLimiter, authController.handleOAuthCallback);
+
 // Authenticated auth routes
 router.post('/logout', protect, authController.logout);
 router.get('/me', protect, authController.getCurrentUser);

@@ -20,49 +20,95 @@ const workerRoutes = require('./routes/workerRoutes');
 
 const app = express();
 
+app.set('trust proxy', 1);
+
 // Security HTTP headers
 app.use(helmet());
 
-// CORS Configuration - explicit origin and credentials allowed for cookies
+// ========================================
+// CORS CONFIGURATION - FIXED
+// ========================================
+
+const allowedOrigins = [
+  CLIENT_URL,
+  'http://localhost:5173',
+  'http://localhost:3000',
+  'http://127.0.0.1:5173',
+  'https://civix-el3c3ufuv-singh-yuvraj1s-projects.vercel.app'
+]
+  .filter(Boolean)
+  .map((url) => url.replace(/\/$/, ''));
+
 app.use(
   cors({
     origin: (origin, callback) => {
-      // Allow requests with no origin (e.g. mobile apps, curl, postman)
-      if (!origin) return callback(null, true);
-
-      // Support local dev origins and configured CLIENT_URL
-      const allowedOrigins = [
-        CLIENT_URL,
-        'http://localhost:5173',
-        'http://localhost:3000',
-        'http://127.0.0.1:5173'
-      ];
-
-      if (allowedOrigins.includes(origin) || origin.startsWith('http://localhost:')) {
+      // Allow requests without origin
+      if (!origin) {
         return callback(null, true);
       }
+
+      // Check allowed origins
+      if (allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+
+      console.error(`[CORS] Blocked origin: ${origin}`);
+
       return callback(new Error('Blocked by CORS policy'));
     },
+
     credentials: true,
-    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With']
+
+    methods: [
+      'GET',
+      'POST',
+      'PUT',
+      'PATCH',
+      'DELETE',
+      'OPTIONS'
+    ],
+
+    allowedHeaders: [
+      'Content-Type',
+      'Authorization',
+      'X-Requested-With'
+    ]
   })
 );
 
-// Logging in development
+// ========================================
+// LOGGING
+// ========================================
+
 if (NODE_ENV === 'development') {
   app.use(morgan('dev'));
 }
 
-// Request parsers
+// ========================================
+// REQUEST PARSERS
+// ========================================
+
 app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+
+app.use(
+  express.urlencoded({
+    extended: true,
+    limit: '10mb'
+  })
+);
+
 app.use(cookieParser());
 
-// Apply global rate limiting to all /api routes
+// ========================================
+// RATE LIMITING
+// ========================================
+
 app.use('/api', apiRateLimiter);
 
-// API Routes
+// ========================================
+// API ROUTES
+// ========================================
+
 app.use('/api/health', healthRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/users', userRoutes);
@@ -72,7 +118,10 @@ app.use('/api/notifications', notificationRoutes);
 app.use('/api/workers', workerRoutes);
 app.use('/api/ai', aiRoutes);
 
-// Root route
+// ========================================
+// ROOT ROUTE
+// ========================================
+
 app.get('/', (req, res) => {
   res.json({
     success: true,
@@ -82,7 +131,10 @@ app.get('/', (req, res) => {
   });
 });
 
-// 404 & Centralized Error Handlers
+// ========================================
+// ERROR HANDLING
+// ========================================
+
 app.use(notFound);
 app.use(errorHandler);
 
