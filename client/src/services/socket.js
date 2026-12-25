@@ -2,14 +2,31 @@ import { io } from 'socket.io-client';
 
 let socket = null;
 
+const resolveSocketUrl = () => {
+  if (import.meta.env.VITE_SOCKET_URL) {
+    return import.meta.env.VITE_SOCKET_URL;
+  }
+
+  const apiUrl = import.meta.env.VITE_API_URL;
+  if (apiUrl && /^https?:\/\//i.test(apiUrl)) {
+    try {
+      return new URL(apiUrl).origin;
+    } catch {
+      // Fallback below
+    }
+  }
+
+  if (window.location.port === '5173') {
+    return 'http://localhost:5000';
+  }
+
+  return window.location.origin;
+};
+
 export const initSocket = () => {
   if (socket) return socket;
 
-  const serverUrl =
-    import.meta.env.VITE_SOCKET_URL ||
-    (window.location.port === '5173'
-      ? 'http://localhost:5000'
-      : window.location.origin);
+  const serverUrl = resolveSocketUrl();
 
   socket = io(serverUrl, {
     withCredentials: true,

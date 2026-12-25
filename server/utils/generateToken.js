@@ -7,12 +7,15 @@ const generateToken = (payload) => {
   });
 };
 
+const isCrossSiteHttps = () =>
+  NODE_ENV === 'production' || Boolean(process.env.RENDER);
+
 const sendTokenCookie = (res, token) => {
-  const isProduction = NODE_ENV === 'production';
+  const prod = isCrossSiteHttps();
   const cookieOptions = {
     httpOnly: true,
-    secure: isProduction,
-    sameSite: isProduction ? 'strict' : 'lax',
+    secure: prod,
+    sameSite: prod ? 'none' : 'lax',
     maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
   };
 
@@ -20,16 +23,17 @@ const sendTokenCookie = (res, token) => {
 };
 
 const clearTokenCookie = (res) => {
-  const isProduction = NODE_ENV === 'production';
+  const prod = isCrossSiteHttps();
   res.clearCookie('civix_token', {
     httpOnly: true,
-    secure: isProduction,
-    sameSite: isProduction ? 'strict' : 'lax'
+    secure: prod,
+    sameSite: prod ? 'none' : 'lax'
   });
 };
 
 module.exports = {
   generateToken,
+  isCrossSiteHttps,
   sendTokenCookie,
   clearTokenCookie
 };

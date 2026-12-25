@@ -28,6 +28,8 @@ router.post(
 
 // Public OAuth 2.0 routes
 router.get('/oauth/providers', authController.getOAuthProviders);
+router.post('/oauth/:provider/init', authRateLimiter, authController.initFrontendOAuth);
+router.post('/oauth/:provider/exchange', authRateLimiter, authController.exchangeFrontendOAuth);
 router.get('/oauth/:provider', authRateLimiter, authController.initiateOAuth);
 router.get('/oauth/:provider/callback', authRateLimiter, authController.handleOAuthCallback);
 

@@ -43,7 +43,7 @@ export const OAuthButtons = ({ mode = 'signin', onError }) => {
     };
   }, []);
 
-  const handleGoogleClick = () => {
+  const handleGoogleClick = async () => {
     if (providers && providers.google === false) {
       onError?.(
         'Google OAuth is not configured yet. Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to server/.env and restart the server.'
@@ -51,8 +51,22 @@ export const OAuthButtons = ({ mode = 'signin', onError }) => {
       return;
     }
 
-    setLoading(true);
-    window.location.assign(authService.getOAuthUrl('google'));
+    try {
+      setLoading(true);
+      const redirectUri = `${window.location.origin}/oauth/callback`;
+      const res = await authService.initOAuth('google', redirectUri);
+      const { url, txToken } = res?.data || {};
+
+      if (!url || !txToken) {
+        throw new Error('Unable to initialize Google sign-in.');
+      }
+
+      sessionStorage.setItem('civix_oauth_tx', txToken);
+      window.location.assign(url);
+    } catch (err) {
+      setLoading(false);
+      onError?.(err.message || 'Unable to start Google sign-in. Please try again.');
+    }
   };
 
   const label = mode === 'signup' ? 'Sign up with Google' : 'Continue with Google';

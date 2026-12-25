@@ -75,6 +75,11 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  // Set authenticated user directly (used after OAuth code exchange)
+  const setAuthUser = useCallback((userData) => {
+    setUser(userData || null);
+  }, []);
+
   // Update profile user data in memory
   const updateUserData = (updatedData) => {
     setUser((prev) => (prev ? { ...prev, ...updatedData } : null));
@@ -90,6 +95,7 @@ export const AuthProvider = ({ children }) => {
     login,
     logout,
     checkAuth,
+    setAuthUser,
     updateUserData
   };
 

@@ -1,27 +1,80 @@
-import React, { useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useEffect, useRef } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ShieldCheck } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
+import { authService } from '../services/authService';
 import { ROLE_DASHBOARDS } from '../constants/roles';
 
 export const OAuthCallbackPage = () => {
-  const { checkAuth } = useAuth();
+  const { checkAuth, setAuthUser } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const processedRef = useRef(false);
 
   useEffect(() => {
+    if (processedRef.current) return;
+    processedRef.current = true;
+
     let cancelled = false;
 
     const completeSignIn = async () => {
-      const authenticatedUser = await checkAuth();
-      if (cancelled) return;
+      const oauthError = searchParams.get('error');
+      const errorDescription = searchParams.get('error_description');
+      const code = searchParams.get('code');
+      const state = searchParams.get('state');
 
-      if (authenticatedUser) {
-        const destination = ROLE_DASHBOARDS[authenticatedUser.role] || '/citizen/dashboard';
-        navigate(destination, { replace: true });
-      } else {
+      if (oauthError) {
         navigate(
           '/login?oauth_error=' +
-            encodeURIComponent('OAuth session could not be verified. Please sign in again.'),
+            encodeURIComponent(errorDescription || 'Google sign-in was cancelled or denied.'),
+          { replace: true }
+        );
+        return;
+      }
+
+      try {
+        let authenticatedUser = null;
+
+        if (code && state) {
+          const txToken = sessionStorage.getItem('civix_oauth_tx');
+          sessionStorage.removeItem('civix_oauth_tx');
+
+          const redirectUri = `${window.location.origin}/oauth/callback`;
+          const exchangeRes = await authService.exchangeOAuthCode('google', {
+            code,
+            state,
+            redirectUri,
+            txToken
+          });
+
+          if (cancelled) return;
+
+          authenticatedUser = await checkAuth();
+          if (!authenticatedUser && exchangeRes?.data?.user) {
+            authenticatedUser = exchangeRes.data.user;
+            setAuthUser(authenticatedUser);
+          }
+        } else {
+          authenticatedUser = await checkAuth();
+        }
+
+        if (cancelled) return;
+
+        if (authenticatedUser) {
+          const destination = ROLE_DASHBOARDS[authenticatedUser.role] || '/citizen/dashboard';
+          navigate(destination, { replace: true });
+        } else {
+          navigate(
+            '/login?oauth_error=' +
+              encodeURIComponent('OAuth session could not be verified. Please sign in again.'),
+            { replace: true }
+          );
+        }
+      } catch (err) {
+        if (cancelled) return;
+        navigate(
+          '/login?oauth_error=' +
+            encodeURIComponent(err.message || 'Google sign-in failed. Please try again.'),
           { replace: true }
         );
       }
@@ -32,7 +85,7 @@ export const OAuthCallbackPage = () => {
     return () => {
       cancelled = true;
     };
-  }, [checkAuth, navigate]);
+  }, [checkAuth, navigate, searchParams, setAuthUser]);
 
   return (
     <div className="py-8 text-center space-y-4">

@@ -1,7 +1,7 @@
 const authService = require('../services/authService');
 const { oauthService, OAUTH_STATE_COOKIE } = require('../services/oauthService');
-const { CLIENT_URL, NODE_ENV } = require('../config/env');
-const { sendTokenCookie, clearTokenCookie } = require('../utils/generateToken');
+const { CLIENT_URL } = require('../config/env');
+const { isCrossSiteHttps, sendTokenCookie, clearTokenCookie } = require('../utils/generateToken');
 const { successResponse } = require('../utils/responseHandler');
 
 /**
@@ -116,12 +116,12 @@ const initiateOAuth = async (req, res) => {
 
   try {
     const { url, statePayload } = oauthService.buildAuthorizationRequest(provider);
-    const isProduction = NODE_ENV === 'production';
+    const isProduction = isCrossSiteHttps();
 
     res.cookie(OAUTH_STATE_COOKIE, JSON.stringify(statePayload), {
       httpOnly: true,
       secure: isProduction,
-      sameSite: 'lax',
+      sameSite: isProduction ? 'none' : 'lax',
       maxAge: 10 * 60 * 1000
     });
 
@@ -132,6 +132,86 @@ const initiateOAuth = async (req, res) => {
         error.message || 'Unable to start OAuth sign-in'
       )}`
     );
+  }
+};
+
+/**
+ * @route   POST /api/auth/oauth/:provider/init
+ * @desc    Generate OAuth authorization URL redirecting back to frontend /oauth/callback
+ * @access  Public
+ */
+const initFrontendOAuth = async (req, res, next) => {
+  try {
+    const { provider } = req.params;
+    const { redirectUri } = req.body;
+    const isProduction = isCrossSiteHttps();
+
+    const { url, txToken } = oauthService.buildFrontendTransaction(provider, redirectUri);
+
+    res.cookie(OAUTH_STATE_COOKIE, txToken, {
+      httpOnly: true,
+      secure: isProduction,
+      sameSite: isProduction ? 'none' : 'lax',
+      maxAge: 10 * 60 * 1000
+    });
+
+    return successResponse(res, 200, 'OAuth URL generated', { url, txToken });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * @route   POST /api/auth/oauth/:provider/exchange
+ * @desc    Exchange authorization code received on frontend /oauth/callback for CIVIX JWT cookie
+ * @access  Public
+ */
+const exchangeFrontendOAuth = async (req, res, next) => {
+  const isProduction = NODE_ENV === 'production';
+  const cookieTx = req.cookies?.[OAUTH_STATE_COOKIE];
+
+  res.clearCookie(OAUTH_STATE_COOKIE, {
+    httpOnly: true,
+    secure: isProduction,
+    sameSite: isProduction ? 'none' : 'lax'
+  });
+
+  try {
+    const { provider } = req.params;
+    const { code, state, redirectUri, txToken } = req.body;
+    const activeTx = cookieTx || txToken;
+
+    const verified = oauthService.verifyFrontendTransaction(
+      activeTx,
+      state,
+      redirectUri,
+      provider
+    );
+    if (!verified) {
+      const error = new Error('Invalid or expired OAuth session state. Please try signing in again.');
+      error.statusCode = 401;
+      throw error;
+    }
+
+    if (!code) {
+      const error = new Error('Missing authorization code from OAuth provider.');
+      error.statusCode = 400;
+      throw error;
+    }
+
+    const oauthProfile = await oauthService.exchangeCodeForProfile(
+      provider,
+      String(code),
+      verified.codeVerifier,
+      verified.redirectUri
+    );
+
+    const { user, token } = await authService.loginWithOAuth(oauthProfile);
+    sendTokenCookie(res, token);
+
+    return successResponse(res, 200, `Welcome to CIVIX, ${user.name}!`, { user });
+  } catch (error) {
+    next(error);
   }
 };
 
@@ -150,7 +230,7 @@ const handleOAuthCallback = async (req, res) => {
   res.clearCookie(OAUTH_STATE_COOKIE, {
     httpOnly: true,
     secure: isProduction,
-    sameSite: 'lax'
+    sameSite: isProduction ? 'none' : 'lax'
   });
 
   try {
@@ -194,5 +274,7 @@ module.exports = {
   changePassword,
   getOAuthProviders,
   initiateOAuth,
-  handleOAuthCallback
+  handleOAuthCallback,
+  initFrontendOAuth,
+  exchangeFrontendOAuth
 };

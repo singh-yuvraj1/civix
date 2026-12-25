@@ -1,6 +1,7 @@
 const { Server } = require('socket.io');
 const jwt = require('jsonwebtoken');
 const { JWT_SECRET } = require('./config/env');
+const { isAllowedOrigin } = require('./utils/originHelper');
 
 let io = null;
 
@@ -19,7 +20,12 @@ const parseCookies = (cookieHeader = '') => {
 const initSocket = (httpServer) => {
   io = new Server(httpServer, {
     cors: {
-      origin: process.env.SOCKET_CORS_ORIGIN || ['http://localhost:5173', 'http://127.0.0.1:5173'],
+      origin: (origin, callback) => {
+        if (isAllowedOrigin(origin)) {
+          return callback(null, true);
+        }
+        return callback(new Error('Blocked by Socket CORS policy'));
+      },
       credentials: true
     },
     transports: ['websocket', 'polling']

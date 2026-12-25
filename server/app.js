@@ -4,7 +4,8 @@ const helmet = require('helmet');
 const cookieParser = require('cookie-parser');
 const morgan = require('morgan');
 
-const { CLIENT_URL, NODE_ENV } = require('./config/env');
+const { NODE_ENV } = require('./config/env');
+const { isAllowedOrigin } = require('./utils/originHelper');
 const { notFound, errorHandler } = require('./middleware/errorMiddleware');
 const { apiRateLimiter } = require('./middleware/rateLimiter');
 
@@ -20,40 +21,30 @@ const workerRoutes = require('./routes/workerRoutes');
 
 const app = express();
 
+// Trust reverse proxy headers (Render, Vercel, Nginx) for rate limiting & secure cookies
 app.set('trust proxy', 1);
 
-// Security HTTP headers
-app.use(helmet());
+app.set('trust proxy', 1);
+
+// Security HTTP headers (allow cross-origin resource usage for Vercel + Render)
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: 'cross-origin' }
+  })
+);
 
 // ========================================
-// CORS CONFIGURATION - FIXED
+// CORS CONFIGURATION
 // ========================================
-
-const allowedOrigins = [
-  CLIENT_URL,
-  'http://localhost:5173',
-  'http://localhost:3000',
-  'http://127.0.0.1:5173',
-  'https://civix-el3c3ufuv-singh-yuvraj1s-projects.vercel.app'
-]
-  .filter(Boolean)
-  .map((url) => url.replace(/\/$/, ''));
 
 app.use(
   cors({
     origin: (origin, callback) => {
-      // Allow requests without origin
-      if (!origin) {
-        return callback(null, true);
-      }
-
-      // Check allowed origins
-      if (allowedOrigins.includes(origin)) {
+      if (isAllowedOrigin(origin)) {
         return callback(null, true);
       }
 
       console.error(`[CORS] Blocked origin: ${origin}`);
-
       return callback(new Error('Blocked by CORS policy'));
     },
 

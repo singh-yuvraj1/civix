@@ -1,10 +1,13 @@
 const crypto = require('crypto');
+const jwt = require('jsonwebtoken');
 const {
   SERVER_URL,
+  JWT_SECRET,
   GOOGLE_CLIENT_ID,
   GOOGLE_CLIENT_SECRET,
   GOOGLE_CALLBACK_URL
 } = require('../config/env');
+const { isAllowedOrigin } = require('../utils/originHelper');
 
 const OAUTH_STATE_COOKIE = 'civix_oauth_state';
 
@@ -63,7 +66,27 @@ class OAuthService {
     };
   }
 
-  buildAuthorizationRequest(provider) {
+  validateRedirectUri(redirectUri) {
+    let parsed;
+    try {
+      parsed = new URL(redirectUri);
+    } catch {
+      const error = new Error('Invalid OAuth redirect URI');
+      error.statusCode = 400;
+      throw error;
+    }
+
+    const origin = parsed.origin;
+    if (!isAllowedOrigin(origin) || parsed.pathname !== '/oauth/callback') {
+      const error = new Error('Untrusted OAuth redirect URI origin');
+      error.statusCode = 400;
+      throw error;
+    }
+
+    return `${origin}/oauth/callback`;
+  }
+
+  buildAuthorizationRequest(provider, overrideRedirectUri = null) {
     const config = this.getProviderConfig(provider);
     const state = crypto.randomBytes(24).toString('hex');
     const codeVerifier = crypto.randomBytes(32).toString('base64url');
@@ -72,9 +95,13 @@ class OAuthService {
       .update(codeVerifier)
       .digest('base64url');
 
+    const redirectUri = overrideRedirectUri
+      ? this.validateRedirectUri(overrideRedirectUri)
+      : config.callbackUrl;
+
     const params = new URLSearchParams({
       client_id: config.clientId,
-      redirect_uri: config.callbackUrl,
+      redirect_uri: redirectUri,
       response_type: 'code',
       scope: config.scope,
       state,
@@ -86,12 +113,65 @@ class OAuthService {
 
     return {
       url: `${config.authUrl}?${params.toString()}`,
+      redirectUri,
       statePayload: {
         provider,
         state,
-        codeVerifier
+        codeVerifier,
+        redirectUri
       }
     };
+  }
+
+  buildFrontendTransaction(provider, redirectUri) {
+    const { url, statePayload } = this.buildAuthorizationRequest(provider, redirectUri);
+    const txToken = jwt.sign(
+      {
+        typ: 'oauth_tx',
+        provider,
+        state: statePayload.state,
+        codeVerifier: statePayload.codeVerifier,
+        redirectUri: statePayload.redirectUri
+      },
+      JWT_SECRET,
+      { expiresIn: '10m' }
+    );
+
+    return {
+      url,
+      txToken
+    };
+  }
+
+  verifyFrontendTransaction(txToken, receivedState, receivedRedirectUri, provider) {
+    if (!txToken || !receivedState || !receivedRedirectUri) {
+      return null;
+    }
+
+    try {
+      const decoded = jwt.verify(txToken, JWT_SECRET);
+      if (
+        decoded.typ !== 'oauth_tx' ||
+        decoded.provider !== provider ||
+        decoded.redirectUri !== receivedRedirectUri ||
+        !decoded.state
+      ) {
+        return null;
+      }
+
+      const a = Buffer.from(String(decoded.state), 'utf8');
+      const b = Buffer.from(String(receivedState), 'utf8');
+      if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+        return null;
+      }
+
+      return {
+        codeVerifier: decoded.codeVerifier,
+        redirectUri: decoded.redirectUri
+      };
+    } catch {
+      return null;
+    }
   }
 
   verifyState(expectedStateCookie, receivedState, provider) {
@@ -112,11 +192,11 @@ class OAuthService {
     }
   }
 
-  async exchangeCodeForProfile(provider, code, codeVerifier) {
+  async exchangeCodeForProfile(provider, code, codeVerifier, overrideRedirectUri = null) {
     const config = this.getProviderConfig(provider);
 
     if (provider === 'google') {
-      return this._fetchGoogleProfile(config, code, codeVerifier);
+      return this._fetchGoogleProfile(config, code, codeVerifier, overrideRedirectUri);
     }
 
     const error = new Error(`Unsupported OAuth provider: ${provider}`);
@@ -124,12 +204,12 @@ class OAuthService {
     throw error;
   }
 
-  async _fetchGoogleProfile(config, code, codeVerifier) {
+  async _fetchGoogleProfile(config, code, codeVerifier, overrideRedirectUri = null) {
     const body = new URLSearchParams({
       code,
       client_id: config.clientId,
       client_secret: config.clientSecret,
-      redirect_uri: config.callbackUrl,
+      redirect_uri: overrideRedirectUri || config.callbackUrl,
       grant_type: 'authorization_code'
     });
     if (codeVerifier) {
