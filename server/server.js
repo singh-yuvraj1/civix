@@ -5,16 +5,40 @@ const dotenv = require('dotenv');
 dotenv.config({ path: path.join(__dirname, '.env') });
 
 const http = require('http');
-const { PORT } = require('./config/env');
+const { PORT, ADMIN_NAME, ADMIN_EMAIL, ADMIN_PASSWORD } = require('./config/env');
 const connectDB = require('./config/db');
 const app = require('./app');
 const { initSocket } = require('./socket');
 const slaService = require('./services/slaService');
+const User = require('./models/User');
+
+// Ensure initial Super Admin from environment exists without overwriting existing accounts
+const ensureInitialSuperAdmin = async () => {
+  if (!ADMIN_EMAIL || !ADMIN_PASSWORD) return;
+  const email = ADMIN_EMAIL.toLowerCase().trim();
+  const existing = await User.findOne({ email });
+  if (!existing) {
+    await User.create({
+      name: ADMIN_NAME || 'Super Admin',
+      email,
+      phone: '+91 98140 12345',
+      password: ADMIN_PASSWORD,
+      role: 'SUPER_ADMIN',
+      authProvider: 'local',
+      city: 'Ludhiana',
+      address: 'Municipal Corporation Headquarters, Mata Rani Chowk, Ludhiana',
+      mustChangePassword: false,
+      isActive: true
+    });
+    console.log(`[CIVIX Init] Initial Super Admin provisioned from environment: ${email}`);
+  }
+};
 
 // Connect to Database and start server
 const startServer = async () => {
   try {
     await connectDB();
+    await ensureInitialSuperAdmin();
 
     // Create HTTP Server for Express & Socket.io
     const server = http.createServer(app);

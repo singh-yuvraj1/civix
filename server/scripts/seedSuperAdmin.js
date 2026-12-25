@@ -31,7 +31,12 @@ async function seedSuperAdmin() {
 
     if (existingAdmin) {
       console.log(`[SuperAdmin Seeder] Super Admin already exists: ${email} (${existingAdmin.name}).`);
+      existingAdmin.name = name || existingAdmin.name;
       existingAdmin.role = 'SUPER_ADMIN';
+      existingAdmin.authProvider = 'local';
+      existingAdmin.phone = existingAdmin.phone || '+91 98140 12345';
+      existingAdmin.address =
+        existingAdmin.address || 'Municipal Corporation Headquarters, Mata Rani Chowk, Ludhiana';
       existingAdmin.mustChangePassword = true;
       existingAdmin.password = password; // pre-save will re-hash
       await existingAdmin.save();
